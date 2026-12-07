@@ -43,6 +43,18 @@ pub const SSL_CTX_alpn_select_cb_func = ?*const fn (
 pub extern fn TLS_client_method() ?*const SSL_METHOD;
 pub extern fn TLS_server_method() ?*const SSL_METHOD;
 
+// -- Runtime version --
+
+/// `OpenSSL_version_num()`. The high nibbles encode the release:
+/// 3.5.0 = 0x30500000, 3.6.4 = 0x30600040, 4.0.3 = 0x40000030.
+pub extern fn OpenSSL_version_num() c_ulong;
+
+/// `OpenSSL_version(OPENSSL_VERSION)`. Returns a static, NUL-terminated
+/// string owned by the library.
+pub extern fn OpenSSL_version(itype: c_int) [*c]const u8;
+
+pub const OPENSSL_VERSION: c_int = 0;
+
 pub extern fn SSL_CTX_new(meth: ?*const SSL_METHOD) ?*SSL_CTX;
 pub extern fn SSL_CTX_up_ref(ctx: ?*SSL_CTX) c_int;
 pub extern fn SSL_CTX_free(ctx: ?*SSL_CTX) void;

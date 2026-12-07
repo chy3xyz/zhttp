@@ -741,14 +741,21 @@ event set are still pending.
 Only needed when building with `-Dh3=true`:
 
 - **zquic**, vendored at `vendor/zquic` (refresh it from a sibling `../zquic` checkout when its transport changes)
-- **OpenSSL 3.6+**, which is where `SSL_set_quic_tls_cbs` lives
+- **OpenSSL 3.5+**, which is where `SSL_set_quic_tls_cbs` lives. OpenSSL 3.6
+  and 4.0 are both supported and exercised in CI. The hand-written bindings do
+  not need headers, but the linker and runtime must resolve the selected
+  `libssl`/`libcrypto`. An explicit `-Dopenssl-lib` disables pkg-config and
+  searches that directory first, so it also selects the version reliably when
+  multiple Homebrew OpenSSL installs are present.
 
 ```sh
-# macOS
-brew install openssl@3
+# macOS: Homebrew's openssl@4 is keg-only, so pass its lib directory.
+brew install openssl@4
+zig build -Dh3=true -Dopenssl-lib="$(brew --prefix openssl@4)/lib"
 
-# Ubuntu/Debian
-sudo apt install libssl-dev
+# Ubuntu/Debian: 24.04 ships OpenSSL 3.0, which has no QUIC-TLS callbacks.
+# Install/build a 3.6 or 4.0 toolchain and pass its lib directory instead.
+sudo apt install libssl-dev  # works for HTTP/1.1 and HTTP/2 only
 ```
 
 ## HTTP Client
@@ -808,17 +815,24 @@ Requires **Zig 0.17.0** — the released compiler, which is what CI and
 `build.zig.zon`'s `minimum_zig_version` both name — and **OpenSSL 3** (for TLS
 support).
 
-HTTP/3 (`-Dh3=true`) additionally needs **OpenSSL 3.6+** (for `SSL_set_quic_tls_cbs`) and uses the **zquic** snapshot vendored at `vendor/zquic`. No `libngtcp2`/`libnghttp3` is needed.
+HTTP/3 (`-Dh3=true`) additionally needs **OpenSSL 3.5+** (for
+`SSL_set_quic_tls_cbs`) and uses the **zquic** snapshot vendored at
+`vendor/zquic`. OpenSSL 3.6 and 4.0 are both tested; no
+`libngtcp2`/`libnghttp3` is needed.
 
 ```sh
-# macOS
-brew install openssl@3
+# macOS: openssl@4 is keg-only. The explicit lib path selects both the
+# link-time dylib and its install name at runtime.
+brew install openssl@4
+zig build -Dh3=true -Dopenssl-lib="$(brew --prefix openssl@4)/lib"
 
-# Ubuntu/Debian
-sudo apt install libssl-dev
+# Ubuntu/Debian: 24.04's libssl-dev is OpenSSL 3.0 and cannot build HTTP/3.
+# Build OpenSSL 3.6/4.0 from source, then:
+zig build -Dh3=true -Dopenssl-lib=/path/to/openssl/lib
 
-# Fedora
-sudo dnf install openssl-devel
+# Linux runtime: the compiler records the library; add the directory if the
+# loader cannot find it.
+LD_LIBRARY_PATH=/path/to/openssl/lib ./zig-out/bin/server_h3
 ```
 
 ```sh

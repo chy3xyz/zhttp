@@ -100,8 +100,16 @@ pub fn build(b: *std.Build) void {
                 .{ .name = "openssl_c", .module = openssl_c_mod },
             },
         });
-        native_mod.linkSystemLibrary("ssl", .{});
-        native_mod.linkSystemLibrary("crypto", .{});
+        // An explicit -Dopenssl-lib must beat pkg-config and the system
+        // search path; otherwise Homebrew's unversioned libssl can silently
+        // select a different OpenSSL than the one requested.
+        const openssl_options: std.Build.Module.LinkSystemLibraryOptions =
+            if (lib_paths.openssl == null) .{} else .{
+                .use_pkg_config = .no,
+                .search_strategy = .paths_first,
+            };
+        native_mod.linkSystemLibrary("ssl", openssl_options);
+        native_mod.linkSystemLibrary("crypto", openssl_options);
         native_mod.link_libc = true;
         if (lib_paths.openssl) |path| native_mod.addLibraryPath(.{ .cwd_relative = path });
         const native_tests = b.addTest(.{ .root_module = native_mod });
@@ -215,9 +223,14 @@ const LibPaths = struct {
 
 fn linkSystemLibraries(mod: *std.Build.Module, libs: LibPaths, h3: bool) void {
     _ = h3;
+    const openssl_options: std.Build.Module.LinkSystemLibraryOptions =
+        if (libs.openssl == null) .{} else .{
+            .use_pkg_config = .no,
+            .search_strategy = .paths_first,
+        };
     if (libs.openssl) |path| mod.addLibraryPath(.{ .cwd_relative = path });
-    mod.linkSystemLibrary("ssl", .{});
-    mod.linkSystemLibrary("crypto", .{});
+    mod.linkSystemLibrary("ssl", openssl_options);
+    mod.linkSystemLibrary("crypto", openssl_options);
     mod.link_libc = true;
 }
 

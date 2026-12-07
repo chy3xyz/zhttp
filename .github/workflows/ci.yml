@@ -44,11 +44,17 @@ jobs:
         run: zig build
 
   # HTTP/3 is opt-in. The transport is the vendored zquic tree and the
-  # handshake uses OpenSSL's QUIC-TLS callbacks, which Ubuntu's OpenSSL 3.0
-  # does not have; this job builds/caches OpenSSL 3.6. No
+  # handshake uses OpenSSL's QUIC-TLS callbacks (SSL_set_quic_tls_cbs), which
+  # Ubuntu's OpenSSL 3.0 does not have. Both 3.6 and 4.0 keep the same
+  # callback ABI; this matrix builds/caches each supported line. No
   # libngtcp2/libnghttp3 is built or linked.
   h3:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        openssl: ["3.6.5", "4.0.4"]
+    name: h3 (OpenSSL ${{ matrix.openssl }})
     steps:
       - uses: actions/checkout@v4
 
@@ -62,31 +68,30 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y perl
 
-      # OpenSSL 3.6 has SSL_set_quic_tls_cbs, the callback interface this
-      # stack drives. 3.0 (Ubuntu 24.04) has no QUIC-TLS API at all.
       - name: Cache OpenSSL
         id: openssl-cache
         uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}/h3
-          key: openssl-3.6.5-${{ runner.os }}
+          path: ${{ runner.temp }}/h3-${{ matrix.openssl }}
+          key: openssl-${{ matrix.openssl }}-${{ runner.os }}
 
       - name: Build OpenSSL
         if: steps.openssl-cache.outputs.cache-hit != 'true'
         run: |
           set -eux
-          prefix="$RUNNER_TEMP/h3"
-          curl -fsSL https://github.com/openssl/openssl/releases/download/openssl-3.6.5/openssl-3.6.5.tar.gz \
+          prefix="$RUNNER_TEMP/h3-${{ matrix.openssl }}"
+          version="${{ matrix.openssl }}"
+          curl -fsSL "https://github.com/openssl/openssl/releases/download/openssl-${version}/openssl-${version}.tar.gz" \
             | tar -xz -C "$RUNNER_TEMP"
-          cd "$RUNNER_TEMP/openssl-3.6.5"
+          cd "$RUNNER_TEMP/openssl-${version}"
           ./Configure --prefix="$prefix" --libdir=lib no-tests no-docs no-apps
           make -j"$(nproc)"
           make install_sw
 
       - name: Run Tests and Build with HTTP/3
         env:
-          LD_LIBRARY_PATH: ${{ runner.temp }}/h3/lib
-          H3: -Dh3=true -Dopenssl-lib=${{ runner.temp }}/h3/lib
+          LD_LIBRARY_PATH: ${{ runner.temp }}/h3-${{ matrix.openssl }}/lib
+          H3: -Dh3=true -Dopenssl-lib=${{ runner.temp }}/h3-${{ matrix.openssl }}/lib
         run: |
           zig build test $H3
           zig build test-native $H3

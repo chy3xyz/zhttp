@@ -1,10 +1,10 @@
 //! OpenSSL's QUIC-TLS callback interface, wrapped for a Zig QUIC transport.
 //!
-//! OpenSSL 3.6 exposes SSL_set_quic_tls_cbs: the TLS stack hands handshake
+//! OpenSSL 3.5+ exposes SSL_set_quic_tls_cbs: the TLS stack hands handshake
 //! bytes and traffic secrets to the QUIC implementation instead of writing them
-//! to a BIO. That is exactly the seam ngtcp2's ngtcp2_crypto_ossl backend uses,
-//! and it is the seam this module implements directly so no C QUIC library is
-//! needed.
+//! to a BIO. OpenSSL 4.0 keeps the same callback ABI. That is exactly the seam
+//! ngtcp2's ngtcp2_crypto_ossl backend uses, and it is the seam this module
+//! implements directly so no C QUIC library is needed.
 
 const std = @import("std");
 
@@ -76,6 +76,26 @@ pub const Error = error{
 };
 
 pub const level_count = 4;
+
+/// OpenSSL 3.5 introduced `SSL_set_quic_tls_cbs` and
+/// `SSL_set_quic_tls_transport_params`; 3.6 and 4.0 keep the same callback
+/// ABI. Older releases link-fail on those symbols, so this is a diagnostic and
+/// a test guard rather than a runtime feature switch.
+pub const min_quic_tls_version: c_ulong = 0x30500000;
+
+pub fn opensslVersionNumber() c_ulong {
+    return c.OpenSSL_version_num();
+}
+
+pub fn opensslVersionText() []const u8 {
+    const ptr = c.OpenSSL_version(c.OPENSSL_VERSION);
+    if (ptr == null) return "unknown";
+    return std.mem.span(@as([*:0]const u8, @ptrCast(ptr)));
+}
+
+pub fn supportsQuicTls() bool {
+    return opensslVersionNumber() >= min_quic_tls_version;
+}
 
 /// TLS traffic-secret slots, indexed by OpenSSL record protection level:
 /// 0 = Initial, 1 = Early, 2 = Handshake, 3 = Application.
