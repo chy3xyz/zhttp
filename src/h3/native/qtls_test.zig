@@ -3,7 +3,9 @@ const qtls = @import("qtls.zig");
 
 test "OpenSSL exposes the QUIC-TLS callback ABI" {
     const version = qtls.opensslVersionNumber();
-    std.debug.print("OpenSSL QUIC-TLS: {s} (0x{x})\n", .{ qtls.opensslVersionText(), version });
+    if (!qtls.supportsQuicTls()) {
+        std.debug.print("unsupported OpenSSL: {s} (0x{x})\n", .{ qtls.opensslVersionText(), version });
+    }
     try std.testing.expect(qtls.supportsQuicTls());
 }
 
