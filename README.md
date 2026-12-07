@@ -812,8 +812,8 @@ httpz.Server.init(.{
 ## Building & Testing
 
 Requires **Zig 0.17.0** — the released compiler, which is what CI and
-`build.zig.zon`'s `minimum_zig_version` both name — and **OpenSSL 3** (for TLS
-support).
+`build.zig.zon`'s `minimum_zig_version` both name — and **OpenSSL 3.x or 4.x**
+(for TLS support).
 
 HTTP/3 (`-Dh3=true`) additionally needs **OpenSSL 3.5+** (for
 `SSL_set_quic_tls_cbs`) and uses the **zquic** snapshot vendored at
